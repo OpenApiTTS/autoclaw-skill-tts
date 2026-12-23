@@ -5,10 +5,10 @@
 
   export VOICE_API_KEY=<你的sign>
   python3 tts.py voices
-  python3 tts.py tts --text "今天天气不错" -o out.mp3
-  python3 tts.py tts --text "巴适得很" --lang sichuan -o out.mp3
-  python3 tts.py tts --text "太好啦" --emotion happy=0.8 -o out.mp3
-  python3 tts.py design --text "欢迎光临" --describe "沉稳低沉的男声" -o out.mp3
+  python3 tts.py tts --text "今天天气不错" -o out.wav
+  python3 tts.py tts --text "巴适得很" --lang sichuan -o out.wav
+  python3 tts.py tts --text "太好啦" --emotion happy=0.8 -o out.wav
+  python3 tts.py design --text "欢迎光临" --describe "沉稳低沉的男声" -o out.wav
   python3 tts.py denoise --file noisy.wav -o clean.wav
 
 设计原则：调用方只管"说什么、用谁的声音、什么语言、什么情绪"，
@@ -155,10 +155,37 @@ def first_voice():
     return items[0].get("audioId") or items[0]["roleId"]
 
 
+def sniff_audio_ext(content):
+    """按文件头判断真实音频格式，认不出返回 None。"""
+    if content[:4] == b"RIFF" and content[8:12] == b"WAVE":
+        return ".wav"
+    if content[:3] == b"ID3" or (len(content) > 1 and content[0] == 0xFF and content[1] & 0xE0 == 0xE0):
+        return ".mp3"
+    if content[:4] == b"fLaC":
+        return ".flac"
+    if content[:4] == b"OggS":
+        return ".ogg"
+    if content[4:8] == b"ftyp":
+        return ".m4a"
+    return None
+
+
 def download(url, out_path):
     req = urllib.request.Request(url, headers={"sign": api_key()})
     with urllib.request.urlopen(req, timeout=120) as resp:
         content = resp.read()
+    # 下载接口出错时仍是 HTTP 200 + JSON 报错体，不能当音频写盘
+    if content[:1] == b"{":
+        try:
+            msg = json.loads(content.decode("utf-8")).get("msg")
+        except ValueError:
+            msg = None
+        sys.exit(f"下载失败：{msg or content[:200]!r}（{url}）")
+    # 接口实际返回的格式（目前是 wav）可能和 -o 写的扩展名不一致，按真实格式纠正，避免 .mp3 里装 wav
+    ext = sniff_audio_ext(content)
+    root, cur_ext = os.path.splitext(out_path)
+    if ext and cur_ext.lower() != ext:
+        out_path = root + ext
     with open(out_path, "wb") as fh:
         fh.write(content)
     return out_path

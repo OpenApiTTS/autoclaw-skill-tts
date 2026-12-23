@@ -79,10 +79,10 @@ python3 scripts/tts.py voices
 再试合成：
 
 ```bash
-python3 scripts/tts.py tts --text "今天天气不错" -o out.mp3
+python3 scripts/tts.py tts --text "今天天气不错" -o out.wav
 ```
 
-打印出 `out.mp3` 且可正常播放，说明链路已通。
+打印出 `out.wav` 且可正常播放，说明链路已通。
 
 ### 3. 接入 Agent
 
@@ -95,7 +95,7 @@ python3 scripts/tts.py tts --text "今天天气不错" -o out.mp3
 **直接喂给对话**（无技能机制时的兜底做法）：把 `SKILL.md` 全文粘贴进对话，并补充运行环境信息：
 
 > 以上是接口说明书。脚本位于 `<脚本绝对路径>`，API Key 已配置在环境变量 `VOICE_API_KEY`。
-> 现在：把「今天天气不错」合成语音，保存为 `out.mp3`。
+> 现在：把「今天天气不错」合成语音，保存为 `out.wav`。
 
 这种方式要求 Agent 具备本地命令执行能力；若它只输出命令而不执行，手动复制到终端运行即可。
 
@@ -106,19 +106,19 @@ python3 scripts/tts.py tts --text "今天天气不错" -o out.mp3
 python3 scripts/tts.py voices
 
 # 合成（不指定音色则自动用列表第一个）
-python3 scripts/tts.py tts --text "今天天气不错" -o out.mp3
+python3 scripts/tts.py tts --text "今天天气不错" -o out.wav
 
 # 指定音色
-python3 scripts/tts.py tts --text "你好" --voice abc123 -o out.mp3
+python3 scripts/tts.py tts --text "你好" --voice abc123 -o out.wav
 
 # 方言 / 多语言
-python3 scripts/tts.py tts --text "巴适得很" --lang sichuan -o out.mp3
+python3 scripts/tts.py tts --text "巴适得很" --lang sichuan -o out.wav
 
 # 情绪控制（仅普通话/英语/日语/西语/阿语可用）
-python3 scripts/tts.py tts --text "太好啦" --emotion happy=0.8 -o out.mp3
+python3 scripts/tts.py tts --text "太好啦" --emotion happy=0.8 -o out.wav
 
 # 长文本从 stdin 读取
-python3 scripts/tts.py tts --text - -o out.mp3 < article.txt
+python3 scripts/tts.py tts --text - -o out.wav < article.txt
 
 # 按 taskId 查询结果
 python3 scripts/tts.py result <taskId>
@@ -143,7 +143,7 @@ python3 scripts/tts.py tts --help
 - 中文长文本不建议用 `--text` 直接传参，改为从文件读取（记事本另存为时编码选 UTF-8）：
 
   ```powershell
-  Get-Content -Encoding UTF8 article.txt | python scripts\tts.py tts --text - -o out.mp3
+  Get-Content -Encoding UTF8 article.txt | python scripts\tts.py tts --text - -o out.wav
   ```
 
 - 短文本仍出现乱码时，先执行 `chcp 65001` 切换到 UTF-8 代码页。
@@ -156,7 +156,8 @@ python3 scripts/tts.py tts --help
 | 弹出 Microsoft Store | 在 Windows 上应使用 `python` 而非 `python3` |
 | `未设置环境变量 VOICE_API_KEY` | `setx` 后未重开终端 / 未重启 Agent 客户端 |
 | `[code=7] sign无效` | Key 复制有误（首尾空格、字符缺失），或账号 API 权限未开通 / 旗舰会员已过期。后者需联系平台客服处理 |
-| `[code=1001]` | 单次文本超出账号的长度上限（按 UTF-8 字节计，具体额度由平台按账号配置），拆分后分段合成 |
+| `[code=7]` 内容长度不能超过… | 单次文本超出账号的长度上限（按 UTF-8 字节计，一个汉字 3 字节，具体上限由平台按账号配置），拆分后分段合成 |
+| `[code=1001]` | 本月字符额度用完。拆分文本或重试都没用，需补充额度后再合成 |
 | `暂不支持该语言` | `--lang` 的取值不在服务端枚举内。去掉 `--lang` 并改用 `--style 3`，由模型按文本自行判断 |
 | 中文显示为问号或方块 | 见上方「Windows 注意事项」 |
 | 合成长时间不返回 | 脚本最长等待 5 分钟，超时会打印 `taskId`。用 `result <taskId>` 单独查询，不要重复提交任务 |

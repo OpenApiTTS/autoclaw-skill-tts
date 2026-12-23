@@ -19,7 +19,7 @@ TTS / 声音克隆 / 声音设计 / 音频降噪 的 HTTP 接口。文本进，�
 { "code": 0, "msg": "操作成功", "data": { } }
 ```
 
-- `code`: `0`=成功，`7`=通用失败，`1001`=字数超限。**永远先判 `code`，不要只看 HTTP 状态码**（失败时 HTTP 仍可能是 200）。
+- `code`: `0`=成功，`7`=失败（包括单次文本超长，原因看 `msg`），`1001`=本月字符额度用完（仅 `/tts/create` 返回，停止重试并提醒用户补充额度）。**永远先判 `code`，不要只看 HTTP 状态码**（失败时 HTTP 仍可能是 200）。
 - 失败时 `msg` 是中文原因，直接透传给用户即可。
 
 ## 优先用封装脚本
@@ -32,12 +32,12 @@ export VOICE_API_KEY=<你的sign>          # 必需
 export VOICE_API_BASE=https://...        # 可选，默认 https://openapi.aivoiceapi.cn
 
 python3 scripts/tts.py voices                                   # 列出可用音色
-python3 scripts/tts.py tts --text "今天天气不错" -o out.mp3       # 合成（不传 --voice 自动用第一个音色）
-python3 scripts/tts.py tts --text "巴适得很" --lang sichuan -o out.mp3
-python3 scripts/tts.py tts --text "太好啦" --emotion happy=0.8 -o out.mp3
-python3 scripts/tts.py tts --text - -o out.mp3 < article.txt     # 长文本从 stdin
-python3 scripts/tts.py design --text "欢迎光临" --describe "沉稳低沉的男声，语速偏慢" -o out.mp3
-python3 scripts/tts.py design --text "巴适得很" --lang sichuan --gender female --age youth -o out.mp3
+python3 scripts/tts.py tts --text "今天天气不错" -o out.wav       # 合成（不传 --voice 自动用第一个音色）
+python3 scripts/tts.py tts --text "巴适得很" --lang sichuan -o out.wav
+python3 scripts/tts.py tts --text "太好啦" --emotion happy=0.8 -o out.wav
+python3 scripts/tts.py tts --text - -o out.wav < article.txt     # 长文本从 stdin
+python3 scripts/tts.py design --text "欢迎光临" --describe "沉稳低沉的男声，语速偏慢" -o out.wav
+python3 scripts/tts.py design --text "巴适得很" --lang sichuan --gender female --age youth -o out.wav
 python3 scripts/tts.py denoise --file noisy.wav -o clean.wav
 python3 scripts/tts.py upload-voice --file sample.wav --name "小王"
 ```
@@ -81,7 +81,7 @@ curl -H "sign: $VOICE_API_KEY" \
 
 ```jsonc
 {
-  "content": "要合成的文本",   // 必填。长度有上限（按 UTF-8 字节计），超出 code=1001
+  "content": "要合成的文本",   // 必填。长度有上限（按 UTF-8 字节计），超出 code=7
   "audioId": "声音模型ID",    // 必填，来自 /reference/list 或 /reference/upload 返回的 audioId
   "style":   "2",             // 必填，字符串！"1"=V2.0  "2"=V2.5(支持情绪)  "3"=方言/多语言
   "speed":   1.0,             // 选填，0.5~2.0，一位小数，默认 1.0
@@ -206,7 +206,8 @@ Web 端情绪控制属专业会员能力；用旗舰会员 API Key 调本接口�
 
 ## 配额
 
-- 单次请求文本长度：有上限，按 **UTF-8 字节**计（一个汉字 3 字节），额度随账号而定，超出返回 `code=1001` —— 超了就拆分分段合成
+- 单次请求文本长度：有上限，按 **UTF-8 字节**计（一个汉字 3 字节），额度随账号而定，超出返回 `code=7`，`msg` 为「内容长度不能超过…」—— 超了就拆分分段合成
+- 本月字符额度：用完返回 `code=1001`，拆分文本或重试都没用，要提醒用户补充额度
 - 并发/在途任务数：默认 **30**（账号可加量）；降噪、声音设计各自另有 **5** 个在途上限
 - 声音设计：`content` 上限 1000 字节，结果保留 1 天
 - 列表类接口 `pageSize` 上限 30
